@@ -1,0 +1,359 @@
+{% extends 'phisheye_app/base.html' %}
+
+{% block title %}PhishEye — Результат: {{ url|truncatechars:40 }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* ─── Шапка результата ─── */
+    .result-header {
+        text-align: center;
+        padding: 2.5rem 0 1.5rem;
+    }
+
+    /* ─── Круговой индикатор риска ─── */
+    .risk-circle-wrap {
+        display: flex;
+        justify-content: center;
+        margin: 1.5rem 0;
+    }
+
+    .risk-circle {
+        position: relative;
+        width: 180px;
+        height: 180px;
+    }
+
+    .risk-circle svg {
+        transform: rotate(-90deg);
+        width: 180px;
+        height: 180px;
+    }
+
+    .risk-circle-track {
+        fill: none;
+        stroke: var(--border);
+        stroke-width: 12;
+    }
+
+    .risk-circle-progress {
+        fill: none;
+        stroke-width: 12;
+        stroke-linecap: round;
+        transition: stroke-dashoffset 1.5s cubic-bezier(0.4,0,0.2,1);
+    }
+
+    .risk-circle-inner {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .risk-percent {
+        font-family: var(--mono);
+        font-size: 2.75rem;
+        font-weight: 700;
+        line-height: 1;
+    }
+
+    .risk-label {
+        font-family: var(--mono);
+        font-size: 0.7rem;
+        color: var(--text-muted);
+        letter-spacing: 2px;
+        margin-top: 4px;
+    }
+
+    /* ─── Цвета статусов ─── */
+    .color-safe    { color: var(--safe);   }
+    .color-suspicious { color: var(--warn); }
+    .color-danger  { color: var(--danger); }
+
+    /* ─── Статус-бейдж большой ─── */
+    .status-large {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        padding: 0.6rem 1.5rem;
+        border-radius: 30px;
+        font-family: var(--mono);
+        font-weight: 700;
+        font-size: 1.1rem;
+        letter-spacing: 3px;
+        margin-bottom: 1rem;
+    }
+
+    .status-large.safe    { background: var(--safe-bg);   color: var(--safe);   border: 1px solid rgba(34,197,94,0.4); }
+    .status-large.suspicious { background: var(--warn-bg); color: var(--warn);  border: 1px solid rgba(245,158,11,0.4); }
+    .status-large.danger  { background: var(--danger-bg); color: var(--danger); border: 1px solid rgba(239,68,68,0.4); }
+
+    /* ─── URL карточка ─── */
+    .url-card {
+        background: var(--bg-card-2);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 0.75rem 1.25rem;
+        font-family: var(--mono);
+        font-size: 0.85rem;
+        color: var(--text-muted);
+        word-break: break-all;
+        margin: 1rem 0;
+        display: flex;
+        align-items: flex-start;
+        gap: 0.75rem;
+    }
+
+    .url-card i { color: var(--accent); margin-top: 2px; flex-shrink: 0; }
+
+    /* ─── Причины ─── */
+    .reasons-list {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+
+    .reason-item {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.75rem;
+        background: var(--bg-card-2);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 0.85rem 1.1rem;
+        font-size: 0.875rem;
+        line-height: 1.5;
+        transition: border-color 0.2s;
+        animation: fadeInUp 0.4s ease forwards;
+        opacity: 0;
+    }
+
+    .reason-item:hover { border-color: rgba(0,212,255,0.2); }
+
+    .reason-icon { font-size: 1rem; flex-shrink: 0; margin-top: 1px; }
+
+    /* ─── "Почему это важно" ─── */
+    .why-card {
+        background: linear-gradient(135deg, rgba(0,212,255,0.04), rgba(0,112,255,0.04));
+        border: 1px solid rgba(0,212,255,0.15);
+        border-radius: 14px;
+        padding: 1.5rem;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .why-card::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 2px;
+        background: linear-gradient(90deg, var(--accent), #0070ff);
+    }
+
+    .why-title {
+        font-family: var(--mono);
+        font-size: 0.75rem;
+        color: var(--accent);
+        letter-spacing: 2px;
+        margin-bottom: 0.75rem;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .why-text {
+        color: var(--text-muted);
+        font-size: 0.875rem;
+        line-height: 1.7;
+    }
+
+    /* ─── Секция-заголовок ─── */
+    .section-label {
+        font-family: var(--mono);
+        font-size: 0.7rem;
+        color: var(--text-muted);
+        letter-spacing: 2px;
+        margin-bottom: 0.75rem;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .section-label::after {
+        content: '';
+        flex: 1;
+        height: 1px;
+        background: var(--border);
+    }
+
+    /* ─── Задержки анимации ─── */
+    {% for i in "0123456789" %}
+    .reason-item:nth-child({{ forloop.counter }}) { animation-delay: {{ forloop.counter0 }}00ms; }
+    {% endfor %}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+<div style="max-width: 760px; margin: 0 auto;">
+
+    <!-- Кнопка назад -->
+    <div class="fade-in" style="margin-bottom: 1rem;">
+        <a href="{% url 'index' %}" style="font-family: var(--mono); font-size: 0.75rem; color: var(--text-muted); text-decoration: none; letter-spacing: 1px; transition: color 0.2s;"
+           onmouseover="this.style.color='var(--accent)'" onmouseout="this.style.color='var(--text-muted)'">
+            <i class="bi bi-arrow-left me-2"></i>НОВАЯ ПРОВЕРКА
+        </a>
+    </div>
+
+    <!-- Основная карточка -->
+    <div class="card-dark fade-in" style="padding: 2.5rem; text-align: center; margin-bottom: 1.5rem;">
+
+        <!-- Статус -->
+        <div class="status-large {{ result.status_class }}">
+            {% if result.status_class == 'safe' %}
+                <i class="bi bi-shield-check-fill"></i>
+            {% elif result.status_class == 'suspicious' %}
+                <i class="bi bi-shield-exclamation"></i>
+            {% else %}
+                <i class="bi bi-shield-x-fill"></i>
+            {% endif %}
+            {{ result.status|upper }}
+        </div>
+
+        <!-- Круговой индикатор -->
+        <div class="risk-circle-wrap">
+            <div class="risk-circle">
+                <svg viewBox="0 0 180 180">
+                    <circle class="risk-circle-track" cx="90" cy="90" r="78"/>
+                    <circle
+                        class="risk-circle-progress"
+                        cx="90" cy="90" r="78"
+                        id="progressCircle"
+                        stroke="{% if result.status_class == 'safe' %}var(--safe){% elif result.status_class == 'suspicious' %}var(--warn){% else %}var(--danger){% endif %}"
+                        stroke-dasharray="490"
+                        stroke-dashoffset="490"
+                    />
+                </svg>
+                <div class="risk-circle-inner">
+                    <span class="risk-percent color-{{ result.status_class }}" id="riskNum">0</span>
+                    <span class="risk-label">РИСК</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- URL -->
+        <div class="url-card text-start">
+            <i class="bi bi-link-45deg"></i>
+            <span>{{ url }}</span>
+        </div>
+
+        {% if result.trusted %}
+        <div style="background: var(--safe-bg); border: 1px solid rgba(34,197,94,0.2); border-radius: 10px; padding: 1rem; margin-top: 1rem;">
+            <i class="bi bi-patch-check-fill" style="color: var(--safe);"></i>
+            <span style="color: var(--safe); font-size: 0.875rem; margin-left: 8px;">Домен входит в список проверенных и надёжных ресурсов</span>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Причины -->
+    {% if result.reasons %}
+    <div class="card-dark fade-in" style="padding: 1.75rem; margin-bottom: 1.5rem; animation-delay: 0.15s;">
+        <div class="section-label">
+            <i class="bi bi-list-ul"></i>
+            ОБНАРУЖЕННЫЕ ФАКТОРЫ ({{ result.reasons|length }})
+        </div>
+
+        <ul class="reasons-list">
+            {% for reason in result.reasons %}
+            <li class="reason-item">
+                <span class="reason-icon">
+                    {% if result.status_class == 'safe' %}✅{% elif result.status_class == 'suspicious' %}⚠️{% else %}🚨{% endif %}
+                </span>
+                <span>{{ reason }}</span>
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+
+    <!-- Почему это важно -->
+    <div class="why-card fade-in" style="animation-delay: 0.25s; margin-bottom: 1.5rem;">
+        <div class="why-title">
+            <i class="bi bi-info-circle-fill"></i>
+            ПОЧЕМУ ЭТО ВАЖНО?
+        </div>
+        <div class="why-text">
+            {% if result.status_class == 'danger' %}
+            <strong style="color: var(--danger);">Этот сайт демонстрирует множество признаков фишинга.</strong>
+            Фишинговые сайты создаются мошенниками для кражи паролей, данных банковских карт и личной информации.
+            Они имитируют известные сервисы — банки, платёжные системы, социальные сети. Никогда не вводите
+            свои данные на подозрительных сайтах. Закройте страницу немедленно и при необходимости
+            сообщите о ней в службу поддержки легитимного сервиса.
+            {% elif result.status_class == 'suspicious' %}
+            <strong style="color: var(--warn);">Сайт вызывает подозрения</strong> и требует осторожности.
+            Не все подозрительные сайты являются мошенническими — некоторые могут быть просто малоизвестными
+            ресурсами. Однако прежде чем вводить личные данные или совершать оплату, убедитесь в надёжности
+            ресурса: проверьте отзывы, свяжитесь с владельцем через официальные каналы.
+            {% else %}
+            <strong style="color: var(--safe);">Сайт выглядит безопасным.</strong>
+            Тем не менее, даже легитимные сайты могут быть скомпрометированы. Всегда проверяйте адресную
+            строку браузера, используйте уникальные пароли для каждого сервиса и включите двухфакторную
+            аутентификацию там, где это возможно.
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Кнопки действий -->
+    <div class="fade-in" style="display: flex; gap: 1rem; flex-wrap: wrap; animation-delay: 0.3s; margin-bottom: 2rem;">
+        <a href="{% url 'index' %}" class="btn-cyber" style="flex: 1; text-align: center; text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 8px;">
+            <i class="bi bi-arrow-repeat"></i>ПРОВЕРИТЬ ЕЩЁ
+        </a>
+        <a href="{% url 'history' %}" style="flex: 1; text-align: center; background: var(--bg-card-2); border: 1px solid var(--border); color: var(--text-muted); font-family: var(--mono); font-size: 0.85rem; letter-spacing: 1px; border-radius: 8px; padding: 0.75rem 1.5rem; text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.3s;"
+           onmouseover="this.style.borderColor='var(--accent)'; this.style.color='var(--accent)'"
+           onmouseout="this.style.borderColor='var(--border)'; this.style.color='var(--text-muted)'">
+            <i class="bi bi-clock-history"></i>ИСТОРИЯ
+        </a>
+    </div>
+
+</div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const score = {{ result.risk_score }};
+    const circumference = 490;
+
+    // Анимация числа
+    let current = 0;
+    const numEl = document.getElementById('riskNum');
+    const duration = 1500;
+    const start = performance.now();
+
+    function animateNum(now) {
+        const elapsed = now - start;
+        const progress = Math.min(elapsed / duration, 1);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        current = Math.round(eased * score);
+        numEl.textContent = current + '%';
+        if (progress < 1) requestAnimationFrame(animateNum);
+    }
+
+    requestAnimationFrame(animateNum);
+
+    // Анимация круга
+    const circle = document.getElementById('progressCircle');
+    const offset = circumference - (score / 100) * circumference;
+    setTimeout(() => {
+        circle.style.strokeDashoffset = offset;
+    }, 100);
+});
+</script>
+{% endblock %}

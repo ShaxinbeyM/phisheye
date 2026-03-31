@@ -1,0 +1,159 @@
+{% extends 'phisheye_app/base.html' %}
+
+{% block title %}PhishEye — История проверок{% endblock %}
+
+{% block extra_css %}
+<style>
+    .history-table-wrap {
+        overflow-x: auto;
+    }
+
+    .history-table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0 6px;
+        font-size: 0.875rem;
+    }
+
+    .history-table th {
+        font-family: var(--mono);
+        font-size: 0.7rem;
+        color: var(--text-muted);
+        letter-spacing: 2px;
+        padding: 0.5rem 1rem;
+        text-align: left;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .history-table td {
+        padding: 0.9rem 1rem;
+        background: var(--bg-card-2);
+        border-top: 1px solid var(--border);
+        border-bottom: 1px solid var(--border);
+        transition: background 0.2s;
+    }
+
+    .history-table td:first-child {
+        border-left: 1px solid var(--border);
+        border-radius: 8px 0 0 8px;
+    }
+
+    .history-table td:last-child {
+        border-right: 1px solid var(--border);
+        border-radius: 0 8px 8px 0;
+    }
+
+    .history-table tr:hover td {
+        background: var(--bg-card);
+        border-color: rgba(0,212,255,0.15);
+    }
+
+    .url-cell {
+        font-family: var(--mono);
+        color: var(--text-muted);
+        max-width: 300px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .date-cell {
+        font-family: var(--mono);
+        font-size: 0.75rem;
+        color: var(--text-muted);
+        white-space: nowrap;
+    }
+
+    .empty-state {
+        text-align: center;
+        padding: 4rem 0;
+        color: var(--text-muted);
+    }
+
+    .empty-icon {
+        font-size: 3rem;
+        display: block;
+        margin-bottom: 1rem;
+        opacity: 0.3;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+<div style="max-width: 900px; margin: 0 auto;">
+
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;" class="fade-in">
+        <div>
+            <h1 style="font-family: var(--mono); font-size: 1.5rem; letter-spacing: 2px; margin: 0;">
+                <span style="color: var(--accent);">&gt;</span> ИСТОРИЯ ПРОВЕРОК
+            </h1>
+            <p style="color: var(--text-muted); font-size: 0.8rem; margin: 0.25rem 0 0; font-family: var(--mono);">
+                Всего записей: {{ scans.count }}
+            </p>
+        </div>
+
+        {% if scans %}
+        <form method="POST" action="{% url 'clear_history' %}" onsubmit="return confirm('Удалить всю историю?')">
+            {% csrf_token %}
+            <button type="submit" style="background: var(--danger-bg); border: 1px solid rgba(239,68,68,0.3); color: var(--danger); font-family: var(--mono); font-size: 0.75rem; letter-spacing: 1px; padding: 0.5rem 1rem; border-radius: 8px; cursor: pointer; transition: all 0.2s;"
+                    onmouseover="this.style.background='rgba(239,68,68,0.2)'"
+                    onmouseout="this.style.background='var(--danger-bg)'">
+                <i class="bi bi-trash3 me-1"></i>ОЧИСТИТЬ
+            </button>
+        </form>
+        {% endif %}
+    </div>
+
+    <div class="card-dark fade-in" style="padding: 1.5rem; animation-delay: 0.1s;">
+        {% if scans %}
+        <div class="history-table-wrap">
+            <table class="history-table">
+                <thead>
+                    <tr>
+                        <th>URL</th>
+                        <th>РИСК</th>
+                        <th>СТАТУС</th>
+                        <th>ФАКТОРЫ</th>
+                        <th>ДАТА</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for scan in scans %}
+                    <tr>
+                        <td class="url-cell" title="{{ scan.url }}">{{ scan.url|truncatechars:55 }}</td>
+                        <td>
+                            <span class="color-{{ scan.get_status_color }}" style="font-family: var(--mono); font-weight: 700;">
+                                {{ scan.risk_score }}%
+                            </span>
+                        </td>
+                        <td>
+                            <span class="status-badge {{ scan.get_status_color }}">
+                                {% if scan.get_status_color == 'safe' %}🟢{% elif scan.get_status_color == 'suspicious' %}🟡{% else %}🔴{% endif %}
+                                {{ scan.status }}
+                            </span>
+                        </td>
+                        <td style="color: var(--text-muted); font-size: 0.8rem;">
+                            {{ scan.reasons|length }} факт.
+                        </td>
+                        <td class="date-cell">{{ scan.created_at|date:"d.m.Y H:i" }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <span class="empty-icon">🔍</span>
+            <p style="font-family: var(--mono); letter-spacing: 1px;">ИСТОРИЯ ПУСТА</p>
+            <p style="font-size: 0.875rem; margin-top: 0.5rem;">Проверьте первый сайт прямо сейчас</p>
+            <a href="{% url 'index' %}" class="btn-cyber d-inline-flex align-items-center gap-2 mt-3" style="text-decoration: none;">
+                <i class="bi bi-shield-shaded"></i>НАЧАТЬ СКАНИРОВАНИЕ
+            </a>
+        </div>
+        {% endif %}
+    </div>
+
+</div>
+</div>
+{% endblock %}

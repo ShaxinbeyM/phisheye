@@ -1,0 +1,359 @@
+{% extends 'phisheye_app/base.html' %}
+
+{% block title %}PhishEye — Проверить сайт на фишинг{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* ─── Герой ─── */
+    .hero {
+        text-align: center;
+        padding: 4rem 0 2rem;
+    }
+
+    .hero-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        background: rgba(0, 212, 255, 0.08);
+        border: 1px solid rgba(0, 212, 255, 0.2);
+        border-radius: 20px;
+        padding: 6px 16px;
+        font-family: var(--mono);
+        font-size: 0.75rem;
+        color: var(--accent);
+        letter-spacing: 2px;
+        margin-bottom: 1.5rem;
+    }
+
+    .hero h1 {
+        font-size: clamp(2rem, 5vw, 3.5rem);
+        font-weight: 700;
+        line-height: 1.1;
+        margin-bottom: 1rem;
+        letter-spacing: -1px;
+    }
+
+    .hero h1 .highlight {
+        color: var(--accent);
+        text-shadow: 0 0 30px rgba(0,212,255,0.4);
+    }
+
+    .hero p {
+        color: var(--text-muted);
+        font-size: 1.1rem;
+        max-width: 520px;
+        margin: 0 auto 2.5rem;
+        line-height: 1.6;
+    }
+
+    /* ─── Форма ─── */
+    .scan-card {
+        max-width: 680px;
+        margin: 0 auto;
+        padding: 2rem;
+    }
+
+    .url-input-wrapper {
+        position: relative;
+        display: flex;
+        align-items: stretch;
+        gap: 0;
+        background: var(--bg-card-2);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        overflow: hidden;
+        transition: border-color 0.3s, box-shadow 0.3s;
+    }
+
+    .url-input-wrapper:focus-within {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    .url-prefix {
+        display: flex;
+        align-items: center;
+        padding: 0 1rem;
+        background: rgba(0,212,255,0.05);
+        border-right: 1px solid var(--border);
+        color: var(--accent);
+        font-family: var(--mono);
+        font-size: 0.8rem;
+        white-space: nowrap;
+        user-select: none;
+    }
+
+    .url-input {
+        flex: 1;
+        background: transparent;
+        border: none;
+        outline: none;
+        padding: 1rem 1.25rem;
+        color: var(--text-main);
+        font-family: var(--mono);
+        font-size: 0.95rem;
+    }
+
+    .url-input::placeholder { color: var(--text-muted); }
+
+    .url-input::-webkit-autofill {
+        -webkit-box-shadow: 0 0 0 100px var(--bg-card-2) inset;
+        -webkit-text-fill-color: var(--text-main);
+    }
+
+    /* ─── Spinner ─── */
+    .spinner-wrap {
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        gap: 1rem;
+        padding: 2rem 0;
+    }
+
+    .spinner-ring {
+        width: 52px;
+        height: 52px;
+        border: 3px solid var(--border);
+        border-top-color: var(--accent);
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .scan-steps {
+        font-family: var(--mono);
+        font-size: 0.75rem;
+        color: var(--text-muted);
+        text-align: center;
+        letter-spacing: 1px;
+    }
+
+    .scan-step { opacity: 0.4; transition: opacity 0.3s; }
+    .scan-step.active { opacity: 1; color: var(--accent); }
+
+    /* ─── Фичи ─── */
+    .features-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 1rem;
+        margin-top: 2rem;
+    }
+
+    .feature-item {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 1.25rem;
+        text-align: center;
+        transition: border-color 0.3s, transform 0.3s;
+    }
+
+    .feature-item:hover {
+        border-color: rgba(0,212,255,0.3);
+        transform: translateY(-3px);
+    }
+
+    .feature-icon {
+        font-size: 1.75rem;
+        margin-bottom: 0.5rem;
+        display: block;
+    }
+
+    .feature-title {
+        font-size: 0.8rem;
+        font-family: var(--mono);
+        color: var(--text-main);
+        letter-spacing: 1px;
+    }
+
+    .feature-desc {
+        font-size: 0.72rem;
+        color: var(--text-muted);
+        margin-top: 0.25rem;
+        line-height: 1.4;
+    }
+
+    /* ─── История (mini) ─── */
+    .history-mini-item {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.6rem 0;
+        border-bottom: 1px solid var(--border);
+        font-size: 0.8rem;
+    }
+
+    .history-mini-item:last-child { border-bottom: none; }
+
+    .history-url {
+        flex: 1;
+        font-family: var(--mono);
+        color: var(--text-muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+
+    <!-- Hero Section -->
+    <div class="hero fade-in">
+        <div class="hero-badge">
+            <span class="pulse-dot"></span>
+            СИСТЕМА АКТИВНА
+        </div>
+
+        <h1>
+            Обнаружение<br>
+            <span class="highlight">фишинговых сайтов</span>
+        </h1>
+
+        <p>
+            Введите URL любого сайта — PhishEye проанализирует его за секунды
+            и объяснит, почему он опасен или безопасен.
+        </p>
+    </div>
+
+    <!-- Scan Form -->
+    <div class="scan-card card-dark fade-in" style="animation-delay: 0.1s;">
+        <form method="POST" action="{% url 'scan' %}" id="scanForm">
+            {% csrf_token %}
+
+            <label style="font-family: var(--mono); font-size: 0.75rem; color: var(--text-muted); letter-spacing: 2px; margin-bottom: 0.75rem; display: block;">
+                ВВЕДИТЕ URL ДЛЯ ПРОВЕРКИ
+            </label>
+
+            <div class="url-input-wrapper">
+                <div class="url-prefix">
+                    <i class="bi bi-globe2 me-2"></i>URL
+                </div>
+                <input
+                    type="text"
+                    name="url"
+                    class="url-input"
+                    placeholder="example.com или https://example.com"
+                    autocomplete="off"
+                    spellcheck="false"
+                    required
+                    id="urlInput"
+                >
+            </div>
+
+            <!-- Кнопка + спиннер -->
+            <div id="submitArea" class="mt-3">
+                <button type="submit" class="btn-cyber w-100" id="scanBtn">
+                    <i class="bi bi-shield-shaded me-2"></i>ПРОВЕРИТЬ САЙТ
+                </button>
+            </div>
+
+            <div class="spinner-wrap" id="spinnerWrap">
+                <div class="spinner-ring"></div>
+                <div class="scan-steps">
+                    <div class="scan-step active" id="step1">⬡ АНАЛИЗ URL...</div>
+                    <div class="scan-step" id="step2">⬡ ПРОВЕРКА HTTPS...</div>
+                    <div class="scan-step" id="step3">⬡ ЗАГРУЗКА СТРАНИЦЫ...</div>
+                    <div class="scan-step" id="step4">⬡ АНАЛИЗ HTML...</div>
+                </div>
+            </div>
+        </form>
+
+        <!-- Примеры -->
+        <div style="margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border);">
+            <span style="font-size: 0.7rem; color: var(--text-muted); font-family: var(--mono); letter-spacing: 1px;">ПРИМЕРЫ:</span>
+            <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem;">
+                {% for example in examples %}
+                <button
+                    onclick="document.getElementById('urlInput').value='{{ example }}'"
+                    style="background: var(--bg-card-2); border: 1px solid var(--border); color: var(--text-muted);
+                           font-family: var(--mono); font-size: 0.7rem; padding: 4px 10px; border-radius: 6px;
+                           cursor: pointer; transition: all 0.2s;"
+                    onmouseover="this.style.borderColor='var(--accent)'; this.style.color='var(--accent)'"
+                    onmouseout="this.style.borderColor='var(--border)'; this.style.color='var(--text-muted)'"
+                >{{ example }}</button>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Возможности -->
+    <div class="fade-in" style="max-width: 680px; margin: 0 auto; animation-delay: 0.2s;">
+        <div class="features-grid">
+            <div class="feature-item">
+                <span class="feature-icon">🔗</span>
+                <div class="feature-title">АНАЛИЗ URL</div>
+                <div class="feature-desc">Длина, символы, IP, TLD, субдомены</div>
+            </div>
+            <div class="feature-item">
+                <span class="feature-icon">🔒</span>
+                <div class="feature-title">ПРОВЕРКА HTTPS</div>
+                <div class="feature-desc">Шифрование и SSL-сертификат</div>
+            </div>
+            <div class="feature-item">
+                <span class="feature-icon">📄</span>
+                <div class="feature-title">АНАЛИЗ HTML</div>
+                <div class="feature-desc">Формы, iframe, скрипты, редиректы</div>
+            </div>
+            <div class="feature-item">
+                <span class="feature-icon">📊</span>
+                <div class="feature-title">ОЦЕНКА РИСКА</div>
+                <div class="feature-desc">Детальное объяснение каждого фактора</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Мини-история -->
+    {% if history %}
+    <div style="max-width: 680px; margin: 2rem auto 0;" class="fade-in" style="animation-delay: 0.3s;">
+        <div class="card-dark" style="padding: 1.25rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                <span style="font-family: var(--mono); font-size: 0.75rem; color: var(--text-muted); letter-spacing: 2px;">
+                    ПОСЛЕДНИЕ ПРОВЕРКИ
+                </span>
+                <a href="{% url 'history' %}" style="font-family: var(--mono); font-size: 0.7rem; color: var(--accent); text-decoration: none;">
+                    ВСЕ →
+                </a>
+            </div>
+
+            {% for scan in history %}
+            <div class="history-mini-item">
+                <span class="history-url">{{ scan.url|truncatechars:50 }}</span>
+                <span class="status-badge {{ scan.get_status_color }}">
+                    {{ scan.risk_score }}%
+                </span>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.getElementById('scanForm').addEventListener('submit', function() {
+    const url = document.getElementById('urlInput').value.trim();
+    if (!url) return;
+
+    // Прячем кнопку, показываем спиннер
+    document.getElementById('submitArea').style.display = 'none';
+    document.getElementById('spinnerWrap').style.display = 'flex';
+
+    // Анимация шагов
+    const steps = ['step1', 'step2', 'step3', 'step4'];
+    let i = 1;
+    const interval = setInterval(() => {
+        if (i < steps.length) {
+            document.getElementById(steps[i]).classList.add('active');
+            i++;
+        } else {
+            clearInterval(interval);
+        }
+    }, 1200);
+});
+</script>
+{% endblock %}
